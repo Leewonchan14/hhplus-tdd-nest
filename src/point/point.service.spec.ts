@@ -139,4 +139,30 @@ describe('PointService', () => {
       );
     });
   });
+
+  describe('use', () => {
+    it('충분한 잔고가 있는 사용자는 포인트가 차감된다.', async () => {
+      // given: 사용자 ID와 차감할 포인트
+      const userId = 1;
+      const amountToUse = 1000;
+
+      // userDb.selectById가 기존 사용자 정보를 반환하도록 설정
+      mockUserPointTable.selectById.mockResolvedValue({
+        id: userId,
+        point: amountToUse,
+        updateMillis: Date.now(),
+      });
+
+      // userDb.insertOrUpdate가 업데이트된 사용자 정보를 반환하도록 설정
+      mockUserPointTable.insertOrUpdate.mockResolvedValue({
+        id: userId,
+        point: 0,
+        updateMillis: Date.now(),
+      });
+
+      // when: use 메소드 호출
+      const updatedUserPoint = await service.use(userId, amountToUse);
+      expect(updatedUserPoint.point).toBe(0);
+    });
+  });
 });
