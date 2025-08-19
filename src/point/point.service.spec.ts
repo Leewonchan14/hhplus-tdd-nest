@@ -1,8 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PointService } from './point.service';
-import { UserPointTable } from '../database/userpoint.table';
-import { PointHistoryTable } from '../database/pointhistory.table';
 import { BadRequestException } from '@nestjs/common';
+import { PointHistoryTable } from '@/database/pointhistory.table';
+import { UserPointTable } from '@/database/userpoint.table';
 
 describe('PointService', () => {
   let service: PointService;
