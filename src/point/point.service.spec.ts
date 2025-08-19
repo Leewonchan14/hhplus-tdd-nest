@@ -44,7 +44,11 @@ describe('PointService', () => {
       const amountToCharge = 1000;
 
       // userDb.selectById가 null을 반환하여 신규 사용자임을 시뮬레이션
-      mockUserPointTable.selectById.mockResolvedValue(null);
+      mockUserPointTable.selectById.mockResolvedValue({
+        id: userId,
+        point: 0,
+        updateMillis: Date.now(),
+      });
 
       // userDb.insertOrUpdate가 새로운 사용자 정보를 반환하도록 설정
       mockUserPointTable.insertOrUpdate.mockResolvedValue({
