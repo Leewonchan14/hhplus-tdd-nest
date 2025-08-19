@@ -1,18 +1,62 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PointService } from './point.service';
+import { UserPointTable } from '../database/userpoint.table';
+import { PointHistoryTable } from '../database/pointhistory.table';
 
 describe('PointService', () => {
   let service: PointService;
+  let userDb: UserPointTable;
+  let historyDb: PointHistoryTable;
+
+  // 각 Table에 대한 Mock 객체 생성
+  const mockUserPointTable = {
+    selectById: jest.fn(),
+    insertOrUpdate: jest.fn(),
+  };
+
+  const mockPointHistoryTable = {
+    insert: jest.fn(),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [PointService],
+      providers: [
+        PointService,
+        // 실제 DB 모듈 대신 Mock 객체를 주입
+        { provide: UserPointTable, useValue: mockUserPointTable },
+        { provide: PointHistoryTable, useValue: mockPointHistoryTable },
+      ],
     }).compile();
 
     service = module.get<PointService>(PointService);
+    userDb = module.get<UserPointTable>(UserPointTable);
+    historyDb = module.get<PointHistoryTable>(PointHistoryTable);
+
+    // 각 테스트 실행 전 Mock 객체의 상태를 초기화
+    jest.clearAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  describe('charge', () => {
+    it('신규 유저의 포인트를 충전하고, 충전된 포인트를 정확히 반환한다.', async () => {
+      // given: 신규 사용자
+      const userId = 2;
+      const amountToCharge = 1000;
+
+      // userDb.selectById가 null을 반환하여 신규 사용자임을 시뮬레이션
+      mockUserPointTable.selectById.mockResolvedValue(null);
+
+      // userDb.insertOrUpdate가 새로운 사용자 정보를 반환하도록 설정
+      mockUserPointTable.insertOrUpdate.mockResolvedValue({
+        id: userId,
+        point: amountToCharge,
+        updateMillis: Date.now(),
+      });
+
+      // when: charge 메소드 호출
+      const updatedUserPoint = await service.charge(userId, amountToCharge);
+
+      // then: 충전된 포인트가 정확히 반환되어야 함
+      expect(updatedUserPoint.point).toBe(amountToCharge);
+    });
   });
 });
