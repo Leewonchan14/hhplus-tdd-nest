@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PointService } from './point.service';
 import { UserPointTable } from '../database/userpoint.table';
 import { PointHistoryTable } from '../database/pointhistory.table';
+import { BadRequestException } from '@nestjs/common';
 
 describe('PointService', () => {
   let service: PointService;
@@ -85,6 +86,21 @@ describe('PointService', () => {
 
       // then: 충전 후의 포인트가 정확히 반환되어야 함
       expect(updatedUserPoint.point).toBe(updatedPoint);
+    });
+
+    it('충전할 포인트가 0보다 작거나 같을 경우 에러를 발생시킨다.', async () => {
+      // given: 사용자 ID와 0 이하의 충전량
+      const userId = 1;
+      const amountToCharge = -100;
+
+      // when & then: charge 메소드 호출 시 에러가 발생하는지 확인
+      await expect(service.charge(userId, amountToCharge)).rejects.toThrow(
+        new BadRequestException('충전 포인트는 0보다 커야 합니다.'),
+      );
+
+      // then: DB 관련 메소드가 호출되지 않아야 함
+      expect(userDb.insertOrUpdate).not.toHaveBeenCalled();
+      expect(historyDb.insert).not.toHaveBeenCalled();
     });
   });
 });
