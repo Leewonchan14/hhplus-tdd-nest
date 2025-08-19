@@ -1,8 +1,9 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { PointService } from './point.service';
-import { BadRequestException } from '@nestjs/common';
 import { PointHistoryTable } from '@/database/pointhistory.table';
 import { UserPointTable } from '@/database/userpoint.table';
+import { BadRequestException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { TransactionType } from './point.model';
+import { PointService } from './point.service';
 
 describe('PointService', () => {
   let service: PointService;
@@ -105,6 +106,37 @@ describe('PointService', () => {
       // then: DB 관련 메소드가 호출되지 않아야 함
       expect(userDb.insertOrUpdate).not.toHaveBeenCalled();
       expect(historyDb.insert).not.toHaveBeenCalled();
+    });
+
+    it('충전시 기록이 남아야 함', async () => {
+      // given: 사용자 ID와 충전량
+      const userId = 1;
+      const amountToCharge = 1000;
+
+      // userDb.selectById가 기존 사용자 정보를 반환하도록 설정
+      mockUserPointTable.selectById.mockResolvedValue({
+        id: userId,
+        point: 0,
+        updateMillis: Date.now(),
+      });
+
+      // userDb.insertOrUpdate가 업데이트된 사용자 정보를 반환하도록 설정
+      mockUserPointTable.insertOrUpdate.mockResolvedValue({
+        id: userId,
+        point: amountToCharge,
+        updateMillis: Date.now(),
+      });
+
+      // when: charge 메소드 호출
+      await service.charge(userId, amountToCharge);
+
+      // then: 기록이 남아야 함
+      expect(historyDb.insert).toHaveBeenCalledWith(
+        userId,
+        amountToCharge,
+        TransactionType.CHARG,
+        expect.any(Number),
+      );
     });
   });
 });
