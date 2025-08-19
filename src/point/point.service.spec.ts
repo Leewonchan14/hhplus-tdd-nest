@@ -58,5 +58,33 @@ describe('PointService', () => {
       // then: 충전된 포인트가 정확히 반환되어야 함
       expect(updatedUserPoint.point).toBe(amountToCharge);
     });
+
+    it('기존 유저의 포인트를 충전하고, 충전 후 포인트를 정확히 반환한다.', async () => {
+      // given: 500 포인트를 가진 기존 사용자
+      const userId = 1;
+      const initialPoint = 500;
+      const amountToCharge = 1000;
+      const updatedPoint = initialPoint + amountToCharge;
+
+      // userDb.selectById가 기존 사용자 정보를 반환하도록 설정
+      mockUserPointTable.selectById.mockResolvedValue({
+        id: userId,
+        point: initialPoint,
+        updateMillis: Date.now(),
+      });
+
+      // userDb.insertOrUpdate가 업데이트된 사용자 정보를 반환하도록 설정
+      mockUserPointTable.insertOrUpdate.mockResolvedValue({
+        id: userId,
+        point: updatedPoint,
+        updateMillis: Date.now(),
+      });
+
+      // when: charge 메소드 호출
+      const updatedUserPoint = await service.charge(userId, amountToCharge);
+
+      // then: 충전 후의 포인트가 정확히 반환되어야 함
+      expect(updatedUserPoint.point).toBe(updatedPoint);
+    });
   });
 });
