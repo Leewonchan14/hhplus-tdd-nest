@@ -244,43 +244,43 @@ describe('PointService', () => {
   describe('findUserPointById', () => {
     it('조회가 정상적으로 되어야 한다.', async () => {
       //given: 사용자 ID
-      const pointId = 111;
+      const userId = 111;
       const point = 11;
 
       // when: userDb.selectById가 신규 사용자에 대해 기본값을 반환하도록 설정
       mockUserPointTable.selectById.mockResolvedValue({
-        id: pointId,
+        id: userId,
         point,
         updateMillis: Date.now(),
       });
 
       // when: findById 메소드 호출
-      const result = await service.findUserPointById(pointId);
+      const result = await service.findUserPointById(userId);
 
       // then: 정상적으로 조회되어햐 한다.
-      expect(result.id).toBe(pointId);
+      expect(result.id).toBe(userId);
       expect(result.point).toBe(point);
-      expect(mockUserPointTable.selectById).toHaveBeenCalledWith(pointId);
+      expect(mockUserPointTable.selectById).toHaveBeenCalledWith(userId);
     });
 
     it('신규 사용자 조회시 0 포인트로 조회된다', async () => {
       // given: point ID
-      const pointId = 999;
+      const userId = 999;
 
       // userDb.selectById가 신규 사용자에 대해 기본값을 반환하도록 설정
       mockUserPointTable.selectById.mockResolvedValue({
-        id: pointId,
+        id: userId,
         point: 0,
         updateMillis: Date.now(),
       });
 
       // when: findById 메소드 호출
-      const result = await service.findUserPointById(pointId);
+      const result = await service.findUserPointById(userId);
 
       // then: 0 포인트로 조회되어야 함
-      expect(result.id).toBe(pointId);
+      expect(result.id).toBe(userId);
       expect(result.point).toBe(0);
-      expect(mockUserPointTable.selectById).toHaveBeenCalledWith(pointId);
+      expect(mockUserPointTable.selectById).toHaveBeenCalledWith(userId);
     });
   });
 
