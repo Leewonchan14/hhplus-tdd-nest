@@ -49,5 +49,8 @@ export class PointService {
   public async findUserPointById(userId: number) {
     return this.userPointTable.selectById(userId);
   }
+
+  public async getHistories(userId: number) {
+    return this.pointHistoryTable.selectAllByUserId(userId);
   }
 }
