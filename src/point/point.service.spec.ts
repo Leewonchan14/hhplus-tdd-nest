@@ -283,4 +283,62 @@ describe('PointService', () => {
       expect(mockUserPointTable.selectById).toHaveBeenCalledWith(pointId);
     });
   });
+
+  describe('getHistories', () => {
+    it('사용자의 포인트 사용/충전 이력을 조회할 수 있다', async () => {
+      // given: 사용자 ID와 예상 이력
+      const userId = 1;
+      const expectedHistory = [
+        {
+          id: 1,
+          userId: userId,
+          amount: 1000,
+          type: TransactionType.CHARG,
+          timeMillis: Date.now() - 1000,
+        },
+        {
+          id: 2,
+          userId: userId,
+          amount: 500,
+          type: TransactionType.USE,
+          timeMillis: Date.now(),
+        },
+      ];
+
+      // historyDb.selectAllByUserId가 이력을 반환하도록 설정
+      mockPointHistoryTable.selectAllByUserId.mockResolvedValue(
+        expectedHistory,
+      );
+
+      // when: getHistory 메소드 호출
+      const result = await service.getHistories(userId);
+
+      // then: 올바른 이력이 반환되어야 함
+      expect(result).toEqual(expectedHistory);
+      expect(result).toHaveLength(2);
+      expect(result[0].type).toBe(TransactionType.CHARG);
+      expect(result[1].type).toBe(TransactionType.USE);
+      expect(mockPointHistoryTable.selectAllByUserId).toHaveBeenCalledWith(
+        userId,
+      );
+    });
+
+    it('이력이 없는 사용자의 경우 빈 배열을 반환한다', async () => {
+      // given: 이력이 없는 사용자 ID
+      const userId = 999;
+
+      // historyDb.selectAllByUserId가 빈 배열을 반환하도록 설정
+      mockPointHistoryTable.selectAllByUserId.mockResolvedValue([]);
+
+      // when: getHistory 메소드 호출
+      const result = await service.getHistories(userId);
+
+      // then: 빈 배열이 반환되어야 함
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
+      expect(mockPointHistoryTable.selectAllByUserId).toHaveBeenCalledWith(
+        userId,
+      );
+    });
+  });
 });
