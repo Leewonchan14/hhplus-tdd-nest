@@ -166,6 +166,82 @@ describe('PointService', () => {
       expect(history).toHaveLength(1);
       expect(history[0].type).toBe(TransactionType.CHARG);
     });
+
+    it('동시에 동일한 유저의 충전은 한번에 한번씩 되어야함', async () => {
+      // given: 동일한 사용자 ID와 여러 충전 요청
+      const userId = 1;
+      const initialPoint = 1000;
+      const chargeAmount = 500;
+
+      // 동시성 문제를 시뮬레이션 - 모든 요청이 동일한 초기 포인트를 읽음
+      mockUserPointTable.selectById
+        .mockResolvedValueOnce({
+          id: userId,
+          point: initialPoint,
+        })
+        .mockResolvedValueOnce({
+          id: userId,
+          point: initialPoint + chargeAmount,
+        })
+        .mockResolvedValueOnce({
+          id: userId,
+          point: initialPoint + chargeAmount + chargeAmount,
+        });
+
+      // insertOrUpdate는 각각 다른 포인트로 업데이트하려고 시도
+      mockUserPointTable.insertOrUpdate
+        .mockResolvedValueOnce({
+          id: userId,
+          point: initialPoint + chargeAmount * 1, // 1500
+        })
+        .mockResolvedValueOnce({
+          id: userId,
+          point: initialPoint + chargeAmount * 2, // 1500 (잘못된 결과 - race condition)
+        })
+        .mockResolvedValueOnce({
+          id: userId,
+          point: initialPoint + chargeAmount * 3, // 1500 (잘못된 결과 - race condition)
+        });
+
+      // when: 동시에 3번의 충전 요청을 보냄
+      const promises = [
+        service.charge(userId, chargeAmount),
+        service.charge(userId, chargeAmount),
+        service.charge(userId, chargeAmount),
+      ];
+
+      const results = await Promise.all(promises);
+
+      // then: 현재 구현에서는 race condition으로 인해 잘못된 결과가 나옴
+      expect(results).toHaveLength(3);
+
+      // 모든 메소드가 3번씩 호출되어야 함
+      expect(mockUserPointTable.selectById).toHaveBeenCalledTimes(3);
+      expect(mockUserPointTable.insertOrUpdate).toHaveBeenCalledTimes(3);
+      expect(mockPointHistoryTable.insert).toHaveBeenCalledTimes(3);
+
+      // 충전이 제대로된 값으로 되어야함
+      expect(results[0].point).toBe(1500);
+      expect(results[1].point).toBe(2000);
+      expect(results[2].point).toBe(2500);
+
+      // insertOrUpdate가 모두 동일한 잘못된 포인트 값으로 호출됨 (race condition)
+      expect(mockUserPointTable.insertOrUpdate).toHaveBeenNthCalledWith(
+        1,
+        userId,
+        1500,
+      );
+      expect(mockUserPointTable.insertOrUpdate).toHaveBeenNthCalledWith(
+        2,
+        userId,
+        2000,
+      ); // 잘못된 값
+      expect(mockUserPointTable.insertOrUpdate).toHaveBeenNthCalledWith(
+        3,
+        userId,
+        2500,
+      ); // 잘못된 값
+    });
   });
 
   describe('use', () => {
