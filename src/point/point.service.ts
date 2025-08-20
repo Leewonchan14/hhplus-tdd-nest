@@ -45,4 +45,8 @@ export class PointService {
 
     return findUserPoint;
   }
+
+  public async findUserPointById(userId: number) {
+    return this.userPointTable.selectById(userId);
+  }
 }
