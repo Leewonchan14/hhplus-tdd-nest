@@ -18,6 +18,7 @@ describe('PointService', () => {
 
   const mockPointHistoryTable = {
     insert: jest.fn(),
+    selectAllByUserId: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -113,19 +114,42 @@ describe('PointService', () => {
       const userId = 1;
       const amountToCharge = 1000;
 
-      // userDb.selectById가 기존 사용자 정보를 반환하도록 설정
-      mockUserPointTable.selectById.mockResolvedValue({
+      const existUserPoint = {
         id: userId,
         point: 0,
         updateMillis: Date.now(),
-      });
+      };
 
-      // userDb.insertOrUpdate가 업데이트된 사용자 정보를 반환하도록 설정
-      mockUserPointTable.insertOrUpdate.mockResolvedValue({
+      const updatedUserPoint = {
         id: userId,
         point: amountToCharge,
         updateMillis: Date.now(),
+      };
+
+      // userDb.selectById가 기존 사용자 정보를 반환하도록 설정
+      mockUserPointTable.selectById.mockResolvedValue(existUserPoint);
+
+      // userDb.insertOrUpdate가 업데이트된 사용자 정보를 반환하도록 설정
+      mockUserPointTable.insertOrUpdate.mockResolvedValue(updatedUserPoint);
+
+      // history.insert 호출시 selectAllByUserId 는 하나 증가함
+      mockPointHistoryTable.insert.mockResolvedValue({
+        id: 1,
+        userId: userId,
+        amount: amountToCharge,
+        type: TransactionType.CHARG,
+        timeMillis: Date.now(),
       });
+
+      mockPointHistoryTable.selectAllByUserId.mockResolvedValue([
+        {
+          id: 1,
+          userId: userId,
+          amount: amountToCharge,
+          type: TransactionType.CHARG,
+          timeMillis: Date.now(),
+        },
+      ]);
 
       // when: charge 메소드 호출
       await service.charge(userId, amountToCharge);
@@ -137,6 +161,10 @@ describe('PointService', () => {
         TransactionType.CHARG,
         expect.any(Number),
       );
+
+      const history = await historyDb.selectAllByUserId(userId);
+      expect(history).toHaveLength(1);
+      expect(history[0].type).toBe(TransactionType.CHARG);
     });
   });
 
@@ -163,6 +191,53 @@ describe('PointService', () => {
       // when: use 메소드 호출
       const updatedUserPoint = await service.use(userId, amountToUse);
       expect(updatedUserPoint.point).toBe(0);
+    });
+
+    it('잔고가 없다면 BadRequestException을 발생시킨다.', async () => {
+      // given: 사용자 ID와 차감할 포인트
+      const userId = 1;
+      const amountToUse = 1000;
+
+      // userDb.selectById가 기존 사용자 정보를 반환하도록 설정
+      mockUserPointTable.selectById.mockResolvedValue({
+        id: userId,
+        point: 0,
+        updateMillis: Date.now(),
+      });
+
+      // when & then: use 메소드 호출 시 에러가 발생하는지 확인
+      await expect(service.use(userId, amountToUse)).rejects.toThrow(
+        new BadRequestException('포인트가 부족합니다.'),
+      );
+      // then: DB 관련 메소드가 호출되지 않아야 함
+      expect(userDb.insertOrUpdate).not.toHaveBeenCalled();
+      expect(historyDb.insert).not.toHaveBeenCalled();
+    });
+
+    it('사용시 기록이 남아야 함', async () => {
+      // given: 사용자 ID와 사용할 포인트
+      const userId = 1;
+      const amountToUse = 1000;
+
+      // userDb.selectById가 기존 사용자 정보를 반환하도록 설정
+      mockUserPointTable.selectById.mockResolvedValue({
+        id: userId,
+        point: 1000,
+        updateMillis: Date.now(),
+      });
+
+      mockPointHistoryTable;
+
+      // when use를 사용했을떄
+      await service.use(userId, amountToUse);
+
+      // then 기록하는 메소드가 호출되어야 함
+      expect(historyDb.insert).toHaveBeenCalledWith(
+        userId,
+        amountToUse,
+        TransactionType.USE,
+        expect.any(Number),
+      );
     });
   });
 });
