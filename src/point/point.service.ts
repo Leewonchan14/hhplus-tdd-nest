@@ -27,4 +27,22 @@ export class PointService {
       findUserPoint.point + amount,
     );
   }
+
+  public async use(userId: number, amount: number) {
+    const findUserPoint = await this.userPointTable.selectById(userId);
+
+    if (findUserPoint.point < amount) {
+      throw new BadRequestException('포인트가 부족합니다.');
+    }
+
+    findUserPoint.point -= amount;
+    await this.pointHistoryTable.insert(
+      userId,
+      amount,
+      TransactionType.USE,
+      Date.now(),
+    );
+
+    return findUserPoint;
+  }
 }
