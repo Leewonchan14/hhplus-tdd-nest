@@ -173,35 +173,26 @@ describe('PointService', () => {
       const initialPoint = 1000;
       const chargeAmount = 500;
 
-      // 동시성 문제를 시뮬레이션 - 모든 요청이 동일한 초기 포인트를 읽음
-      mockUserPointTable.selectById
-        .mockResolvedValueOnce({
-          id: userId,
-          point: initialPoint,
-        })
-        .mockResolvedValueOnce({
-          id: userId,
-          point: initialPoint + chargeAmount,
-        })
-        .mockResolvedValueOnce({
-          id: userId,
-          point: initialPoint + chargeAmount + chargeAmount,
-        });
+      // 동시성 제어를 위한 object 객체
+      const currentPointObj = { point: initialPoint };
 
-      // insertOrUpdate는 각각 다른 포인트로 업데이트하려고 시도
-      mockUserPointTable.insertOrUpdate
-        .mockResolvedValueOnce({
-          id: userId,
-          point: initialPoint + chargeAmount * 1, // 1500
-        })
-        .mockResolvedValueOnce({
-          id: userId,
-          point: initialPoint + chargeAmount * 2, // 1500 (잘못된 결과 - race condition)
-        })
-        .mockResolvedValueOnce({
-          id: userId,
-          point: initialPoint + chargeAmount * 3, // 1500 (잘못된 결과 - race condition)
-        });
+      // 동시성 제어를 위한 Promise.all 내부의 순차적 실행 시뮬레이션
+      mockUserPointTable.selectById.mockImplementation(() => ({
+        id: userId,
+        point: currentPointObj.point,
+        updateMillis: Date.now(),
+      }));
+
+      mockUserPointTable.insertOrUpdate.mockImplementation(
+        async (id: number, newPoint: number) => {
+          currentPointObj.point = newPoint;
+          return {
+            id: userId,
+            point: newPoint,
+            updateMillis: Date.now(),
+          };
+        },
+      );
 
       // when: 동시에 3번의 충전 요청을 보냄
       const promises = [
@@ -209,10 +200,9 @@ describe('PointService', () => {
         service.charge(userId, chargeAmount),
         service.charge(userId, chargeAmount),
       ];
-
       const results = await Promise.all(promises);
 
-      // then: 현재 구현에서는 race condition으로 인해 잘못된 결과가 나옴
+      // then: 각 충전이 순차적으로 처리되어야 함
       expect(results).toHaveLength(3);
 
       // 모든 메소드가 3번씩 호출되어야 함
@@ -220,27 +210,14 @@ describe('PointService', () => {
       expect(mockUserPointTable.insertOrUpdate).toHaveBeenCalledTimes(3);
       expect(mockPointHistoryTable.insert).toHaveBeenCalledTimes(3);
 
-      // 충전이 제대로된 값으로 되어야함
-      expect(results[0].point).toBe(1500);
-      expect(results[1].point).toBe(2000);
-      expect(results[2].point).toBe(2500);
+      // 각 결과가 순차적으로 증가해야 함
+      expect(results.some((r) => r.point === 1500)).toBe(true);
+      expect(results.some((r) => r.point === 2000)).toBe(true);
+      expect(results.some((r) => r.point === 2500)).toBe(true);
 
-      // insertOrUpdate가 모두 동일한 잘못된 포인트 값으로 호출됨 (race condition)
-      expect(mockUserPointTable.insertOrUpdate).toHaveBeenNthCalledWith(
-        1,
-        userId,
-        1500,
-      );
-      expect(mockUserPointTable.insertOrUpdate).toHaveBeenNthCalledWith(
-        2,
-        userId,
-        2000,
-      ); // 잘못된 값
-      expect(mockUserPointTable.insertOrUpdate).toHaveBeenNthCalledWith(
-        3,
-        userId,
-        2500,
-      ); // 잘못된 값
+      // 최종 포인트는 2500이 되어야 함
+      const finalPoint = Math.max(...results.map((r) => r.point));
+      expect(finalPoint).toBe(2500);
     });
   });
 
