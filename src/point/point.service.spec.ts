@@ -137,7 +137,7 @@ describe('PointService', () => {
         id: 1,
         userId: userId,
         amount: amountToCharge,
-        type: TransactionType.CHARG,
+        type: TransactionType.CHARGE,
         timeMillis: Date.now(),
       });
 
@@ -146,7 +146,7 @@ describe('PointService', () => {
           id: 1,
           userId: userId,
           amount: amountToCharge,
-          type: TransactionType.CHARG,
+          type: TransactionType.CHARGE,
           timeMillis: Date.now(),
         },
       ]);
@@ -158,13 +158,13 @@ describe('PointService', () => {
       expect(historyDb.insert).toHaveBeenCalledWith(
         userId,
         amountToCharge,
-        TransactionType.CHARG,
+        TransactionType.CHARGE,
         expect.any(Number),
       );
 
       const history = await historyDb.selectAllByUserId(userId);
       expect(history).toHaveLength(1);
-      expect(history[0].type).toBe(TransactionType.CHARG);
+      expect(history[0].type).toBe(TransactionType.CHARGE);
     });
 
     it('동시에 동일한 유저의 충전은 한번에 한번씩 되어야함', async () => {
@@ -346,7 +346,7 @@ describe('PointService', () => {
           id: 1,
           userId: userId,
           amount: 1000,
-          type: TransactionType.CHARG,
+          type: TransactionType.CHARGE,
           timeMillis: Date.now() - 1000,
         },
         {
@@ -369,7 +369,7 @@ describe('PointService', () => {
       // then: 올바른 이력이 반환되어야 함
       expect(result).toEqual(expectedHistory);
       expect(result).toHaveLength(2);
-      expect(result[0].type).toBe(TransactionType.CHARG);
+      expect(result[0].type).toBe(TransactionType.CHARGE);
       expect(result[1].type).toBe(TransactionType.USE);
       expect(mockPointHistoryTable.selectAllByUserId).toHaveBeenCalledWith(
         userId,

@@ -18,7 +18,7 @@ export class PointService {
     await this.pointHistoryTable.insert(
       userId,
       amount,
-      TransactionType.CHARG,
+      TransactionType.CHARGE,
       Date.now(),
     );
 
