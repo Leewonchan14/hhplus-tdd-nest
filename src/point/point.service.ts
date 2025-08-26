@@ -11,7 +11,8 @@ export class PointService {
     private readonly pointHistoryTable: PointHistoryTable,
   ) {}
   public async charge(userId: number, amount: number) {
-    const process = async () => {
+    const process = async (promise: Promise<unknown>) => {
+      await promise;
       const findUserPoint = await this.userPointTable.selectById(userId);
       if (amount <= 0) {
         throw new BadRequestException('충전 포인트는 0보다 커야 합니다.');
@@ -30,9 +31,7 @@ export class PointService {
       );
     };
 
-    await this.chargeIsLock;
-
-    this.chargeIsLock = process();
+    this.chargeIsLock = process(this.chargeIsLock);
 
     return this.chargeIsLock as Promise<ReturnType<typeof process>>;
   }
