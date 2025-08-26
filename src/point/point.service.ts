@@ -5,27 +5,36 @@ import { TransactionType } from './point.model';
 
 @Injectable()
 export class PointService {
+  private chargeIsLock: Promise<unknown> = Promise.resolve();
   constructor(
     private readonly userPointTable: UserPointTable,
     private readonly pointHistoryTable: PointHistoryTable,
   ) {}
   public async charge(userId: number, amount: number) {
-    const findUserPoint = await this.userPointTable.selectById(userId);
-    if (amount <= 0) {
-      throw new BadRequestException('충전 포인트는 0보다 커야 합니다.');
-    }
+    const process = async () => {
+      const findUserPoint = await this.userPointTable.selectById(userId);
+      if (amount <= 0) {
+        throw new BadRequestException('충전 포인트는 0보다 커야 합니다.');
+      }
 
-    await this.pointHistoryTable.insert(
-      userId,
-      amount,
-      TransactionType.CHARGE,
-      Date.now(),
-    );
+      await this.pointHistoryTable.insert(
+        userId,
+        amount,
+        TransactionType.CHARGE,
+        Date.now(),
+      );
 
-    return this.userPointTable.insertOrUpdate(
-      userId,
-      findUserPoint.point + amount,
-    );
+      return this.userPointTable.insertOrUpdate(
+        userId,
+        findUserPoint.point + amount,
+      );
+    };
+
+    await this.chargeIsLock;
+
+    this.chargeIsLock = process();
+
+    return this.chargeIsLock as Promise<ReturnType<typeof process>>;
   }
 
   public async use(userId: number, amount: number) {
