@@ -2,6 +2,7 @@ import { PointHistoryTable } from '@/database/pointhistory.table';
 import { UserPointTable } from '@/database/userpoint.table';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import * as _ from 'lodash';
 import { TransactionType } from './point.model';
 import { PointService } from './point.service';
 
@@ -194,30 +195,31 @@ describe('PointService', () => {
         },
       );
 
-      // when: 동시에 3번의 충전 요청을 보냄
-      const promises = [
+      // when: 동시에 100번의 충전 요청을 보냄
+      _.range(100).forEach(console.log);
+      const promises = _.range(100).map(() =>
         service.charge(userId, chargeAmount),
-        service.charge(userId, chargeAmount),
-        service.charge(userId, chargeAmount),
-      ];
+      );
+
       const results = await Promise.all(promises);
 
       // then: 각 충전이 순차적으로 처리되어야 함
-      expect(results).toHaveLength(3);
+      expect(results).toHaveLength(100);
 
       // 모든 메소드가 3번씩 호출되어야 함
-      expect(mockUserPointTable.selectById).toHaveBeenCalledTimes(3);
-      expect(mockUserPointTable.insertOrUpdate).toHaveBeenCalledTimes(3);
-      expect(mockPointHistoryTable.insert).toHaveBeenCalledTimes(3);
+      expect(mockUserPointTable.selectById).toHaveBeenCalledTimes(100);
+      expect(mockUserPointTable.insertOrUpdate).toHaveBeenCalledTimes(100);
+      expect(mockPointHistoryTable.insert).toHaveBeenCalledTimes(100);
 
       // 각 결과가 순차적으로 증가해야 함
-      expect(results.some((r) => r.point === 1500)).toBe(true);
-      expect(results.some((r) => r.point === 2000)).toBe(true);
-      expect(results.some((r) => r.point === 2500)).toBe(true);
+      results.sort((a, b) => a.point - b.point);
+      results.forEach((r, i) => {
+        expect(r.point).toBe(1000 + (i + 1) * chargeAmount);
+      });
 
-      // 최종 포인트는 2500이 되어야 함
+      // 최종 포인트는 1000 + 100 * chargeAmount이 되어야 함
       const finalPoint = Math.max(...results.map((r) => r.point));
-      expect(finalPoint).toBe(2500);
+      expect(finalPoint).toBe(1000 + 100 * chargeAmount);
     });
   });
 
